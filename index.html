@@ -5,20 +5,125 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Registro de Publicações</title>
+
+    <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 500px;
+            margin: 60px auto;
+            padding: 20px;
+        }
+
+        input, button {
+            width: 100%;
+            padding: 12px;
+            margin-top: 12px;
+            box-sizing: border-box;
+        }
+
+        button {
+            cursor: pointer;
+        }
+
+        #resultado {
+            margin-top: 20px;
+        }
+    </style>
 </head>
+
 <body>
 
     <h1>Registro de Publicações</h1>
 
-    <input
-        type="text"
-        id="texto"
-        placeholder="padaria do joão"
-    >
+    <form id="formulario">
 
-    <button id="enviar">Enviar</button>
+        <input
+            type="text"
+            id="texto"
+            placeholder="padaria do joão"
+            maxlength="200"
+            required
+        >
+
+        <div class="cf-turnstile"
+             data-sitekey="COLE_SUA_SITE_KEY_AQUI">
+        </div>
+
+        <button type="submit" id="enviar">
+            Enviar
+        </button>
+
+    </form>
 
     <p id="resultado">Aguardando envio...</p>
+
+    <script>
+        const formulario = document.getElementById("formulario");
+        const resultado = document.getElementById("resultado");
+        const botao = document.getElementById("enviar");
+
+        formulario.addEventListener("submit", async function(event) {
+            event.preventDefault();
+
+            const texto = document.getElementById("texto").value.trim();
+            const turnstileToken =
+                document.querySelector('[name="cf-turnstile-response"]').value;
+
+            if (!texto) {
+                resultado.textContent = "Digite um texto.";
+                return;
+            }
+
+            if (!turnstileToken) {
+                resultado.textContent = "Faça a verificação de segurança.";
+                return;
+            }
+
+            botao.disabled = true;
+            resultado.textContent = "Enviando registro...";
+
+            try {
+                const resposta = await fetch(
+                    "https://registro-github.nobairroonline2265.workers.dev",
+                    {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json"
+                        },
+                        body: JSON.stringify({
+                            text: texto,
+                            turnstileToken: turnstileToken
+                        })
+                    }
+                );
+
+                const dados = await resposta.json();
+
+                if (!resposta.ok) {
+                    throw new Error(dados.erro || "Falha no envio.");
+                }
+
+                resultado.textContent = dados.mensagem;
+                formulario.reset();
+
+                if (window.turnstile) {
+                    window.turnstile.reset();
+                }
+
+            } catch (erro) {
+                resultado.textContent = "Erro: " + erro.message;
+
+                if (window.turnstile) {
+                    window.turnstile.reset();
+                }
+
+            } finally {
+                botao.disabled = false;
+            }
+        });
+    </script>
 
 </body>
 </html>
